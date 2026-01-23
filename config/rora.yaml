@@ -34,25 +34,4 @@ seed: 42
 use_lora: true
 finetune: true
 evaluate: true
-diagnostics:
-  grad_conflict:
-    enabled: false
-    batch_size: 16
-    num_batches: 200
-    cosine_threshold: 0.0
-    eps: !!float 1e-12
-  orthogonality:
-    enabled: true
-    artifact_prefix: "rora_orthogonality"
-    heatmap_cmap: "magma"
-    max_modules: 5
-decorrelation:
-  enabled: false
-  weight: 0.5
-focal_decorrelation:
-  enabled: false
-  weight: 0.5
-  gamma: 2
-anchor_orthogonalization:
-  enabled: false
-  weight: 0.8
+
