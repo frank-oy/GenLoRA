@@ -1,0 +1,35 @@
+train_config:
+  batch_size: 16
+  micro_batch_size: 16
+  num_epochs: 1
+  lr: !!float 1e-4
+  weight_decay: !!float 0.0
+  max_length: 256
+  val_set_size: 0
+  eval_step: 200
+  save_step: 200
+  use_gradient_checkpointing: false
+  train_on_inputs: false
+  
+test_config:
+  test_batch_size: 32
+  test_dataset_ids: ""
+  merge: false
+  
+lora_config:
+  rank: 16
+  lora_alpha: 32
+  lora_dropout: !!float 0.0
+  target_modules: "qkvudog"
+  dtype: "fp32"
+  lora_type: "loraq" # loraq
+  lora_path: ""
+  bits: 8
+  
+model: "NousResearch/Meta-Llama-3-8B"
+data_path: "dataset/math_10k.json"
+output_dir: "./log/yaml_debug"
+seed: 42
+use_lora: true
+finetune: true
+evaluate: true

@@ -1,0 +1,58 @@
+train_config:
+  batch_size: 16
+  micro_batch_size: 4
+  num_epochs: 1
+  lr: !!float 1e-4
+  weight_decay: !!float 0.0
+  max_length: 256
+  val_set_size: 0
+  eval_step: 200
+  save_step: 200
+  use_gradient_checkpointing: false
+  train_on_inputs: false
+
+test_config:
+  test_batch_size: 32
+  test_dataset_ids: ""
+  merge: true
+  
+lora_config:
+  rank: 8
+  lora_alpha: 16
+  lora_dropout: !!float 0.05
+  target_modules: "qkv"
+  dtype: "bf16"
+  use_rora: true
+  rora_path: ''
+  rora_groups: 128
+  
+
+model: "NousResearch/Meta-Llama-3-8B"
+data_path: "dataset/math_10k.json"
+output_dir: "./log/rora_llama_kang128_noguidance"
+seed: 42
+use_lora: true
+finetune: true
+evaluate: true
+diagnostics:
+  grad_conflict:
+    enabled: false
+    batch_size: 16
+    num_batches: 200
+    cosine_threshold: 0.0
+    eps: !!float 1e-12
+  orthogonality:
+    enabled: true
+    artifact_prefix: "rora_orthogonality"
+    heatmap_cmap: "magma"
+    max_modules: 5
+decorrelation:
+  enabled: false
+  weight: 0.5
+focal_decorrelation:
+  enabled: false
+  weight: 0.5
+  gamma: 2
+anchor_orthogonalization:
+  enabled: false
+  weight: 0.8
