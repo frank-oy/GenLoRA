@@ -1,16 +1,6 @@
 import os
 import json
 #os.environ['CUDA_VISIBLE_DEVICES'] = '3'
-os.environ['WANDB_MODE'] = 'disabled'
-os.environ['HF_ENDPOINT'] = 'https://hf-mirror.com'
-os.environ['HUGGING_FACE_HUB_TOKEN'] = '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'
-'''
-CACHE_DIR = "/tmp/huggingface_cache"
-os.environ['HF_HOME'] = CACHE_DIR
-os.environ['HUGGINGFACE_HUB_CACHE'] = CACHE_DIR
-os.environ['TRANSFORMERS_CACHE'] = CACHE_DIR
-'''
-# 这两行解决RTX 4000系列的问题
 os.environ['NCCL_P2P_DISABLE'] = '1'
 os.environ['NCCL_IB_DISABLE'] = '1'
 os.environ.setdefault("MPLBACKEND", "Agg")
@@ -43,57 +33,10 @@ from mypeft.rora import (
     RoraLinear,
 )
 
-def grab_gpu(log) -> None:
-    """
-    尝试抢占GPU显存，防止后续训练时因其他程序占用而失败
-
-    先尝试抢占44G，失败则尝试20G，抢占后立即释放（不清空缓存）
-
-    Args:
-        log: 日志记录器
-    """
-    # 移除了 local_rank 判断，现在只要调用该函数就会执行抢占
-    try:
-        # 尝试抢占 44GB
-        try:
-            log.info("尝试抢占 44GB GPU 显存...")
-            # 计算需要的 tensor 大小：44GB / 4 bytes per float32
-            gb_to_bytes = 44 * 1024 * 1024 * 1024  
-            num_elements = gb_to_bytes // 4  # float32 占 4 bytes
-            dummy_tensor = torch.empty((num_elements,), dtype=torch.float32, device='cuda')
-            log.info(f"成功抢占 44GB 显存 (tensor size: {num_elements:,} elements)")
-            del dummy_tensor
-            log.info("已释放抢占的显存对象")
-            return
-        except (RuntimeError, torch.cuda.OutOfMemoryError) as e:
-            log.warning(f"抢占 44GB 失败: {str(e)[:100]}")
-
-            # 尝试抢占 20GB
-            try:
-                log.info("尝试抢占 20GB GPU 显存...")
-                # 计算需要的 tensor 大小：20GB / 4 bytes per float32
-                gb_to_bytes = 20 * 1024 * 1024 * 1024  # 20GB in bytes
-                num_elements = gb_to_bytes // 4  # float32 占 4 bytes
-                dummy_tensor = torch.empty((num_elements,), dtype=torch.float32, device='cuda')
-                log.info(f"成功抢占 20GB 显存 (tensor size: {num_elements:,} elements)")
-                del dummy_tensor
-                log.info("已释放抢占的显存对象")
-                return
-            except (RuntimeError, torch.cuda.OutOfMemoryError) as e:
-                log.warning(f"抢占 20GB 失败: {str(e)[:100]}")
-                log.warning("显存抢占失败，将继续执行训练流程")
-    except Exception as e:
-        log.error(f"显存抢占过程出现意外错误: {e}")
-        log.warning("将继续执行训练流程")
-
 if __name__ == "__main__":
     
     config_dict, config = load_config("config/rora.yaml")
     logger = get_log(config.output_dir, "setting")
-
-    grab_gpu(logger)
-
-
     with open(os.path.join(config.output_dir, "config.yaml"), "w") as file:
         yaml.dump(config_dict, file, default_flow_style=False, sort_keys=False)
     

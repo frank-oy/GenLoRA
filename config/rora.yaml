@@ -29,7 +29,7 @@ lora_config:
 
 model: "NousResearch/Meta-Llama-3-8B"
 data_path: "dataset/math_10k.json"
-output_dir: "./log/rora_llama_kang128_noguidance"
+output_dir: "./log/test"
 seed: 42
 use_lora: true
 finetune: true
