@@ -22,9 +22,9 @@ lora_config:
   lora_dropout: !!float 0.05
   target_modules: "qkv"
   dtype: "bf16"
-  use_rora: true
-  rora_path: ''
-  rora_groups: 128
+  use_Genlora: true
+  Genlora_path: ''
+  Genlora_groups: 128
   
 
 model: "NousResearch/Meta-Llama-3-8B"

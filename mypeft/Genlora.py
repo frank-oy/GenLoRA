@@ -77,27 +77,19 @@ class GroupSharedRBFFastKAN(nn.Module):
 
         return combined.permute(1, 0, 2)
 
-_RORA_DEBUG_CHANNEL: Optional[int] = None
+_GENLORA_DEBUG_CHANNEL: Optional[int] = None
 
+def get_Genlora_debug_channel() -> Optional[int]:
+    return _GENLORA_DEBUG_CHANNEL
 
-def set_rora_debug_channel(index: Optional[int]) -> None:
-    global _RORA_DEBUG_CHANNEL
-    _RORA_DEBUG_CHANNEL = index
+def set_Genlora_debug_channel(index: Optional[int]) -> None:
+    global _GENLORA_DEBUG_CHANNEL
+    _GENLORA_DEBUG_CHANNEL = index
 
+def clear_Genlora_debug_channel() -> None:
+    set_Genlora_debug_channel(None)
+class _GenloraA_WeightGenerator(nn.Module):
 
-def get_rora_debug_channel() -> Optional[int]:
-    return _RORA_DEBUG_CHANNEL
-
-
-def clear_rora_debug_channel() -> None:
-    set_rora_debug_channel(None)
-
-
-# =================================================================================
-# 步骤 2: 修改 _RoraA_WeightGenerator 以使用批处理
-# =================================================================================
-
-class _RoraA_WeightGenerator(nn.Module):
     def __init__(self, in_features: int, r: int, groups: int = 1, base_layer: Optional[nn.Module] = None):
         super().__init__()
         if in_features % groups != 0:
@@ -136,7 +128,7 @@ class _RoraA_WeightGenerator(nn.Module):
         A = output_batched.permute(1, 0, 2).contiguous().view(self.r, self.groups * self.in_group_dim)
         return A
 
-class _RoraB_WeightGenerator(nn.Module):
+class _GenloraB_WeightGenerator(nn.Module):
     def __init__(self, out_features: int, r: int, groups: int = 1, base_layer: Optional[nn.Module] = None):
         super().__init__()
         if out_features % groups != 0:
@@ -170,29 +162,29 @@ class _RoraB_WeightGenerator(nn.Module):
         B = output_batched.permute(0, 2, 1).contiguous().view(self.groups * self.out_group_dim, self.r)
         return B
 
-class RoraLinear(Linear):
-    def __init__(self, rora_groups: int = 1, **kwargs) -> None:
-        self.rora_groups = max(1, int(rora_groups))
+class GenloraLinear(Linear):
+    def __init__(self, Genlora_groups: int = 1, **kwargs) -> None:
+        self.Genlora_groups = max(1, int(Genlora_groups))
         super().__init__(**kwargs)
         adapter_name = kwargs["adapter_name"]
         self.lora_A = nn.ModuleDict({})
         self.lora_B = nn.ModuleDict({})
-        self.roralora_init(adapter_name)
-    def roralora_init(self, adapter_name: str):
+        self.Genloralora_init(adapter_name)
+    def Genloralora_init(self, adapter_name: str):
         if not hasattr(self, "adapter_layer_names"):
             self.adapter_layer_names = ()
         if "lora_A" not in self.adapter_layer_names:
             self.adapter_layer_names = self.adapter_layer_names + ("lora_A",)
         if "lora_B" not in self.adapter_layer_names:
             self.adapter_layer_names = self.adapter_layer_names + ("lora_B",)
-        group_count = self.rora_groups
-        lora_A_generator = _RoraA_WeightGenerator(
+        group_count = self.Genlora_groups
+        lora_A_generator = _GenloraA_WeightGenerator(
             in_features=self.in_features,
             r=self.r[adapter_name],
             groups=group_count,
             base_layer=self.base_layer,
         ).to(self.base_layer.weight.device)
-        lora_B_generator = _RoraB_WeightGenerator(
+        lora_B_generator = _GenloraB_WeightGenerator(
             out_features=self.out_features,
             r=self.r[adapter_name],
             groups=group_count,
@@ -204,10 +196,7 @@ class RoraLinear(Linear):
 
     def get_delta_weight(self, adapter: str) -> torch.Tensor:
         if adapter not in self.lora_A or adapter not in self.lora_B:
-            raise ValueError(f"Adapter '{adapter}' 未初始化，无法计算 delta 权重。")
-        if self.use_dora[adapter]:
-            raise NotImplementedError("RoraLinear 暂不支持 DoRA merge。")
-
+            raise ValueError(f"Adapter '{adapter}' is not initialized, cannot compute delta weights.")
         lora_A_matrix = self.lora_A[adapter]()
         lora_B_matrix = self.lora_B[adapter]()
         delta_weight = lora_B_matrix @ lora_A_matrix
@@ -228,7 +217,7 @@ class RoraLinear(Linear):
             if safe_merge:
                 new_weight = base_layer.weight.data.clone() + delta_weight
                 if not torch.isfinite(new_weight).all():
-                    raise ValueError(f"合并适配器 {active_adapter} 产生 NaN。")
+                    raise ValueError(f"Merging adapter '{active_adapter}' produced NaN values.")
                 base_layer.weight.data = new_weight
             else:
                 base_layer.weight.data.add_(delta_weight)
@@ -268,18 +257,17 @@ class RoraLinear(Linear):
                     continue
                 lora_A_generator = self.lora_A[active_adapter]
                 lora_B_generator = self.lora_B[active_adapter]
-                lora_A_matrix = lora_A_generator() # (r,in_dim)
-                lora_B_matrix = lora_B_generator() # (out_dim,r)
+                lora_A_matrix = lora_A_generator() 
+                lora_B_matrix = lora_B_generator() 
                 dropout = self.lora_dropout[active_adapter]
                 scaling = self.scaling[active_adapter]
                 x_in = x.to(self.base_layer.weight.dtype)
                 dropout_x = dropout(x_in)
-                # (batch, in_features) @ (in_features, r) -> (batch, r)
                 lora_A_output = dropout_x @ lora_A_matrix.T.to(dropout_x.dtype)
-                debug_channel = get_rora_debug_channel()
+                debug_channel = get_Genlora_debug_channel()
                 if debug_channel is not None:
                     if debug_channel < 0 or debug_channel >= lora_A_output.shape[-1]:
-                        raise ValueError(f"Invalid Rora debug channel index: {debug_channel}")
+                        raise ValueError(f"Invalid Genlora debug channel index: {debug_channel}")
                     channel_mask = torch.zeros_like(lora_A_output)
                     channel_mask[:, debug_channel] = 1
                     lora_A_output = lora_A_output * channel_mask
@@ -290,13 +278,12 @@ class RoraLinear(Linear):
                     )
                     b_mask[debug_channel] = 1
                     lora_B_matrix = lora_B_matrix * b_mask
-                # (batch, r) @ (r, out_features) -> (batch, out_features)
                 lora_output = lora_A_output @ lora_B_matrix.T.to(lora_A_output.dtype)
                 lora_output = lora_output * scaling
                 result = result + lora_output
         return result.to(torch_result_dtype)
 
-def replace_rora_linear(
+def replace_Genlora_linear(
         model,
         adapter_name="default",
         init_lora_weights=True,
@@ -325,10 +312,10 @@ def replace_rora_linear(
             base_in = getattr(module.base_layer, "in_features", None)
             base_out = getattr(module.base_layer, "out_features", None)
             if base_in is not None and base_in % local_groups != 0:
-                print(f"[Rora] Falling back to groups=1 for {name} due to in_features={base_in}.")
+                print(f"[Genlora] Falling back to groups=1 for {name} due to in_features={base_in}.")
                 local_groups = 1
             if base_out is not None and base_out % local_groups != 0:
-                print(f"[Rora] Falling back to groups=1 for {name} due to out_features={base_out}.")
+                print(f"[Genlora] Falling back to groups=1 for {name} due to out_features={base_out}.")
                 local_groups = 1
 
             kwargs = {
@@ -345,22 +332,22 @@ def replace_rora_linear(
                 "lora_bias": module.lora_bias[adapter_name],
                 "kwargs": module.kwargs,
             }
-            roraLinear = RoraLinear(rora_groups=local_groups, **kwargs)
+            genloraLinear = GenloraLinear(Genlora_groups=local_groups, **kwargs)
             parent = model
             submodules = name.split(".")
             for submodule in submodules[:-1]:
                 parent = getattr(parent, submodule)
-            setattr(parent, submodules[-1], roraLinear)
+            setattr(parent, submodules[-1], genloraLinear)
 
 
-def collect_rora_latent_parameters(model):
+def collect_Genlora_latent_parameters(model):
     latents = []
     for module in model.modules():
-        if isinstance(module, (_RoraA_WeightGenerator, _RoraB_WeightGenerator)):
+        if isinstance(module, (_GenloraA_WeightGenerator, _GenloraB_WeightGenerator)):
             latents.append(module.latent_vec)
     return latents
 
-def load_rora_model(model, path, adapter_name="default"):
+def load_Genlora_model(model, path, adapter_name="default"):
     state_dict = load_file(os.path.join(path, "adapter_model.safetensors"))
     new_state_dict = {}
     for key, value in state_dict.items():

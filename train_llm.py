@@ -1,6 +1,8 @@
 import os
 import json
 #os.environ['CUDA_VISIBLE_DEVICES'] = '3'
+os.environ['WANDB_MODE'] = 'disabled'
+os.environ['HF_ENDPOINT'] = 'https://hf-mirror.com'
 os.environ['NCCL_P2P_DISABLE'] = '1'
 os.environ['NCCL_IB_DISABLE'] = '1'
 os.environ.setdefault("MPLBACKEND", "Agg")
@@ -22,20 +24,17 @@ from utils.dev_parse import load_config, print_dict_paths
 from utils.finetune_utils import get_data
 from utils.evaluate_utils import  MATH_DATASETS, COMMONSENSE_DATASETS, evaluate_dataset
 from utils.train_utils import set_global_seed, convert_target_modules, get_trainable_params_numbers, print_delta_time, convert_lora_params_dtype
-from mypeft.krona import replace_krona_linear
-from mypeft.melora import replace_melora_linear
-from mypeft.hira import replace_hira_linear
-from mypeft.rora import (
-    replace_rora_linear,
-    set_rora_debug_channel,
-    clear_rora_debug_channel,
-    collect_rora_latent_parameters,
-    RoraLinear,
+# from mypeft.krona import replace_krona_linear
+# from mypeft.melora import replace_melora_linear
+# from mypeft.hira import replace_hira_linear
+from mypeft.Genlora import (
+    replace_Genlora_linear,
+    GenloraLinear,
 )
 
 if __name__ == "__main__":
     
-    config_dict, config = load_config("config/rora.yaml")
+    config_dict, config = load_config("config/Genlora.yaml")
     logger = get_log(config.output_dir, "setting")
     with open(os.path.join(config.output_dir, "config.yaml"), "w") as file:
         yaml.dump(config_dict, file, default_flow_style=False, sort_keys=False)
@@ -90,9 +89,9 @@ if __name__ == "__main__":
         hira_cfg = getattr(lora_config, "hira_config", {})
         hira_cfg = hira_cfg.to_dict() if hasattr(hira_cfg, "to_dict") else hira_cfg
         replace_hira_linear(model, config=hira_cfg)
-    ## rora
-    if getattr(lora_config, "use_rora", False):
-        replace_rora_linear(model, groups=getattr(lora_config, "rora_groups", 1))
+    ## Genlora
+    if getattr(lora_config, "use_Genlora", False):
+        replace_Genlora_linear(model, groups=getattr(lora_config, "Genlora_groups", 1))
 
     convert_lora_params_dtype(model, dtype=lora_config.dtype)
     logger.info(model)
