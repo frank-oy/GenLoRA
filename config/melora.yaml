@@ -14,7 +14,7 @@ train_config:
 test_config:
   test_batch_size: 32
   test_dataset_ids: ""
-  merge: false    # MELoRA 线性层无法merge
+  merge: false  
   
 lora_config:
   rank: 16

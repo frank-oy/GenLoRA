@@ -14,7 +14,7 @@ train_config:
 test_config:
   test_batch_size: 32
   test_dataset_ids: ""
-  merge: false    # HiRA 改写权重不支持merge
+  merge: false    
   
 lora_config:
   rank: 8
