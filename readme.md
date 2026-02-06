@@ -13,7 +13,7 @@ rm -r LLM-Adapters
 ```
 
 ## Run the Experiment
-The hyperparameter settings for each method are written in the corresponding yaml file in the config directory. The config file of GenLoRA is Genlora.yaml. You can quickly run each method by specifying the corresponding yaml file, for example
+All hyperparameter settings are stored in YAML files under the `config/` directory. To run GenLoRA, use the `Genlora.yaml` configuration file:
 ```
 CUDA_VISIBLE_DEVICES=0 python train_llm.py -f "config/Genlora.yaml"
 ```
