@@ -71,9 +71,6 @@ if __name__ == "__main__":
     if getattr(lora_config, "use_toplora", False):
         replace_toplora_linear(model)
     
-    ## kora
-    if getattr(lora_config, "use_kora", False):
-        replace_kora_linear(model)
     ## krona
     if getattr(lora_config, "use_krona", False):
         krona_cfg = getattr(lora_config, "krona_config", {})
