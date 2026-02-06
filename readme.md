@@ -1,4 +1,5 @@
-### Nonlinearity as Rank: Generative Low-Rank Adapters with Radial Basis Functions
+# Nonlinearity as Rank: Generative Low-Rank Adapters with Radial Basis Functions
+![method](./image.png)
 This code allows you to run GenLoRA with three models (Gemma-7B/LLaMA-3-8B/Qwen2.5-14B) on the mathematical and commonsense reasoning tasks. The code is based on [LLM_Adapters](https://github.com/AGI-Edgerunners/LLM-Adapters). 
 
 ## Dataset 
